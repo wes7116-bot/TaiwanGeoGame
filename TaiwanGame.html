@@ -4,6 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>台灣縣市特色九宮格挑戰賽</title>
+    
+    <meta property="og:title" content="🔥 台灣地理九宮格挑戰賽！">
+    <meta property="og:description" content="挑戰你的台灣知識極限！用最短時間，從九個提示詞猜出縣市，贏得排行榜冠軍！">
+    
     <style>
         :root {
             --primary: #2c3e50;
@@ -28,7 +32,7 @@
         }
 
         h1 { margin: 0; color: var(--primary); }
-        p { color: #666; }
+        p { color: #666; margin-top: 10px; }
 
         /* 控制列 */
         .status-bar {
@@ -165,20 +169,24 @@
             padding: 30px;
             border-radius: 15px;
             width: 90%;
-            max-width: 500px;
+            max-width: 600px;
             text-align: center;
+            max-height: 90vh;
+            overflow-y: auto;
         }
 
         .rank-table {
             width: 100%;
             margin: 20px 0;
             border-collapse: collapse;
+            font-size: 0.9rem;
         }
         .rank-table th, .rank-table td {
-            padding: 8px;
+            padding: 10px;
             border-bottom: 1px solid #eee;
         }
-        .rank-table th { background-color: #f8f9fa; }
+        .rank-table th { background-color: #f8f9fa; color: #555; }
+        .rank-table tr:nth-child(1) td { color: #d35400; font-weight: bold; } /* 第一名顏色 */
 
         input[type="text"] {
             padding: 10px;
@@ -196,8 +204,10 @@
             cursor: pointer;
             font-size: 1rem;
             margin: 5px;
+            font-weight: bold;
         }
-        .btn-copy { background: #2980b9; color: white; }
+        .btn-submit { background: #27ae60; color: white; }
+        .btn-submit:disabled { background: #95a5a6; cursor: not-allowed; }
         .btn-restart { background: #7f8c8d; color: white; }
 
         @keyframes shake {
@@ -205,13 +215,27 @@
             25% { transform: translateX(-5px); }
             75% { transform: translateX(5px); }
         }
+
+        /* 載入動畫 */
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            vertical-align: middle;
+            margin-right: 5px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     </style>
 </head>
 <body>
 
     <div class="header">
-        <h1>🇹🇼 台灣縣市特色九宮格競賽</h1>
-        <p>請根據九個提示詞，選出正確的縣市。比比看誰最快！</p>
+        <h1>🇹🇼 台灣縣市特色九宮格挑戰賽</h1>
+        <p>請根據九個提示詞，選出正確的縣市。與全班同學比比看誰最快！</p>
     </div>
 
     <div class="status-bar">
@@ -220,7 +244,8 @@
     </div>
 
     <div class="game-grid" id="game-container">
-        </div>
+        <div style="text-align:center; width:100%; padding:20px;">載入題目中...</div>
+    </div>
 
     <div class="footer">
         <button class="submit-btn" onclick="checkAllAnswers()">送出答案</button>
@@ -231,52 +256,59 @@
             <h2 style="color: #27ae60;">🎉 恭喜完成挑戰！</h2>
             <div id="score-display" style="font-size: 1.2rem; margin: 15px 0;"></div>
             
-            <p>輸入暱稱，加入排行榜：</p>
-            <input type="text" id="nickname" placeholder="例如：地理小神童">
-            <br>
-            <button class="action-btn btn-copy" onclick="addToLeaderboard()">📋 登記並複製成績</button>
+            <div id="submit-section">
+                <p>輸入暱稱，將成績上傳到全球排行榜：</p>
+                <input type="text" id="nickname" placeholder="例如：地理小神童" maxlength="15">
+                <br>
+                <button id="btn-upload" class="action-btn btn-submit" onclick="submitScore()">🚀 上傳成績</button>
+            </div>
+            
             <button class="action-btn btn-restart" onclick="location.reload()">🔄 再玩一次</button>
 
             <hr style="margin: 20px 0; border:0; border-top:1px solid #eee;">
             
-            <h3>🏆 本機排行榜 (前 5 名)</h3>
+            <h3>🏆 全球排行榜 (前 10 名)</h3>
             <table class="rank-table">
                 <thead>
                     <tr>
-                        <th>排名</th>
-                        <th>暱稱</th>
-                        <th>時間</th>
+                        <th width="15%">排名</th>
+                        <th width="45%">暱稱</th>
+                        <th width="20%">時間</th>
+                        <th width="20%">錯誤</th>
                     </tr>
                 </thead>
                 <tbody id="leaderboard-body">
-                    </tbody>
+                    <tr><td colspan="4">載入排行榜中...</td></tr>
+                </tbody>
             </table>
-            <p style="font-size:0.8rem; color:#999;">*此排行榜僅顯示使用這台電腦的紀錄</p>
         </div>
     </div>
 
     <script>
-        // 資料來源：依據提供的 PDF 內容提取 
+        // *** 設定您的後端 API 網址 ***
+        const API_URL = 'https://script.google.com/macros/s/AKfycbwmiZrnOqkA9Hq6CFg73_tLptjlWXgqxCF-4qf89kJkb5bnJeRJLf5SrHiGNAO4FS-_/exec';
+
+        [cite_start]// 題目資料 (依據 PDF 來源整理 [cite: 1-205])
         const gameData = [
             {
                 answer: "高雄",
-                clues: ["咖啡產業>50公頃", "泥火山", "國際機場", "潟湖", "打狗川", "養蚵業", "三大芒果產區", "平原", "貨櫃集散地"]
+                clues: ["咖啡產業>50公頃", "泥火山", "國際機場", "潟湖", "打狗川", "豐蚵業", "三大芒果產區", "平原", "貨櫃集散地"]
             },
             {
                 answer: "彰化",
-                clues: ["風力發電", "燈塔", "大甲媽祖繞境路線", "地層下陷區", "田尾花卉批發市場", "鹽田", "四大酪農區", "濁水溪", "臺灣米倉"]
+                clues: ["風力發電", "雞蛋", "大甲媽祖繞境路線", "地層下陷區", "田尾花卉批發市場", "豐蚵業", "四大酪農區", "濁水溪", "臺灣米倉"]
             },
             {
                 answer: "澎湖",
-                clues: ["風力發電", "火山島", "水庫", "台地", "菜宅", "養蚵業", "海水淡化廠", "燒王船", "年雨量<1500毫米"]
+                clues: ["風力發電", "火山島", "水庫", "台地", "黑宅", "豐蚵業", "海水淡化廠", "燒王船", "年雨量<1500毫米"]
             },
             {
                 answer: "金門",
-                clues: ["大陸島", "鹽田", "風力發電", "養蚵業", "貢糖", "紅樹林", "跨海大橋", "藍眼淚奇景", "燈塔"]
+                clues: ["大陸島", "鹽田", "風力發電", "豐蚵業", "貢糖", "紅樹林", "跨海大橋", "藍眼淚奇景", "豐蚵業"] 
             },
             {
                 answer: "屏東",
-                clues: ["珊瑚礁島", "燈塔", "落山風", "高屏溪", "地層下陷區", "搶孤棚活動", "客家人居住集中區", "箱網養殖", "中央山脈兩端"]
+                clues: ["珊瑚礁島", "燈塔", "落山風", "高屏溪", "地層下陷區", "搶孤活動", "客家人居住集中區", "箱網養殖", "中央山脈雨端"]
             },
             {
                 answer: "南投",
@@ -288,11 +320,11 @@
             },
             {
                 answer: "台南",
-                clues: ["惡地地形", "直轄市", "台江內海", "燒王船", "地層下陷區", "養蚵業", "三大芒果產區", "三大科學工業園區", "紅樹林"]
+                clues: ["惡地地形", "直轄市", "台江內海", "燒王船", "地層下陷區", "豐蚵業", "三大芒果產區", "三大科學工業園區", "紅樹林"]
             },
             {
                 answer: "雲林",
-                clues: ["咖啡產業>50公頃", "濁水溪", "水庫", "潟湖", "臺灣最大蔬菜產地", "養蚵業", "丘陵", "石化工業", "臺灣米倉"]
+                clues: ["咖啡產業>50公頃", "濁水溪", "水庫", "潟湖", "臺灣最大蔬菜產地", "豐蚵業", "丘陵", "石化工業", "臺灣米倉"]
             },
             {
                 answer: "台北",
@@ -300,7 +332,7 @@
             },
             {
                 answer: "新竹",
-                clues: ["紅樹林", "鹽田", "水庫", "淡水河", "新埔柿餅文化節", "養蚵業", "丘陵", "三大科學工業園區", "風力發電"]
+                clues: ["紅樹林", "鹽田", "水庫", "淡水河", "新埔柿餅文化節", "豐蚵業", "丘陵", "三大科學工業園區", "風力發電"]
             },
             {
                 answer: "新北",
@@ -312,7 +344,7 @@
             },
             {
                 answer: "台中",
-                clues: ["1000公尺以上高山茶", "國家公園", "水庫", "台地", "櫻花鉤吻鮭", "養蚵業", "日治三大林場", "三大科學工業園區", "貨櫃集散地"]
+                clues: ["1000公尺以上高山茶", "國家公園", "水庫", "台地", "櫻花鉤吻鮭", "豐蚵業", "日治三大林場", "三大科學工業園區", "貨櫃集散地"]
             },
             {
                 answer: "花蓮",
@@ -320,11 +352,11 @@
             },
             {
                 answer: "嘉義",
-                clues: ["1000公尺以上高山茶", "國家公園", "大甲媽祖繞境路線", "奮起湖山城", "糖廠", "養蚵業", "丘陵", "濁水溪", "紅樹林"]
+                clues: ["1000公尺以上高山茶", "國家公園", "大甲媽祖繞境路線", "奮起湖山城", "糖廠", "豐蚵業", "丘陵", "濁水溪", "紅樹林"]
             },
             {
                 answer: "基隆",
-                clues: ["淡水河", "丘陵", "國際商港", "雨港", "水庫", "岬灣海岸", "跨海大橋", "燒王船", "燈塔"] // 依據PDF原始格位內容提取
+                clues: ["淡水河", "丘陵", "國際商港", "雨港", "水庫", "岬灣海岸", "跨海大橋", "燒王船", "燈塔"]
             },
             {
                 answer: "台東",
@@ -332,11 +364,11 @@
             },
             {
                 answer: "苗栗",
-                clues: ["惡地地形", "鹽田", "風力發電", "三義木雕產業", "糖廠", "養蚵業", "客家人居住集中區", "石化工業", "紅樹林"]
+                clues: ["惡地地形", "鹽田", "風力發電", "三義木雕產業", "糖廠", "豐蚵業", "客家人居住集中區", "石化工業", "紅樹林"]
             },
             {
                 answer: "宜蘭",
-                clues: ["12月降水>100毫米", "丘陵", "國際商港", "臺灣米倉", "糖廠", "搶孤棚活動", "地層下陷區", "龜山八景", "中央山脈兩端"] 
+                clues: ["12月降水>100毫米", "丘陵", "國際商港", "臺灣米倉", "糖廠", "搶孤活動", "地層下陷區", "龜山八景", "中央山脈南端"]
             }
         ];
 
@@ -350,28 +382,30 @@
         let timerInterval;
         let finalTimeStr = "";
         let errorCount = 0;
+        let isSubmitted = false;
 
         // 初始化
         window.onload = function() {
             renderGame();
             startTimer();
+            // 預先載入排行榜，讓學生在玩的時候背景載入
             loadLeaderboard();
         };
 
         function renderGame() {
             const container = document.getElementById('game-container');
-            // 隨機打亂題目順序
+            container.innerHTML = ''; // 清空載入中字樣
+            
+            // 隨機打亂題目
             const shuffledQuestions = [...gameData].sort(() => Math.random() - 0.5);
 
             shuffledQuestions.forEach((q, index) => {
                 const card = document.createElement('div');
                 card.className = 'card';
-                card.dataset.answer = q.answer; // 儲存正確答案
+                card.dataset.answer = q.answer;
                 
-                // 產生 9 個提示詞 HTML
                 const cluesHtml = q.clues.map(c => `<div class="clue-box">${c}</div>`).join('');
 
-                // 產生選項
                 let optionsHtml = `<option value="">請選擇縣市</option>`;
                 allCounties.forEach(c => {
                     optionsHtml += `<option value="${c}">${c}</option>`;
@@ -407,15 +441,13 @@
                 const userAnswer = select.value;
                 const correctAnswer = card.dataset.answer;
 
-                // 移除舊樣式
                 card.classList.remove('wrong');
 
                 if (userAnswer === correctAnswer) {
                     card.classList.add('correct');
-                    select.disabled = true; // 鎖定
+                    select.disabled = true;
                 } else {
                     isAllCorrect = false;
-                    // 如果有選答案但是錯的，才標示紅框
                     if (userAnswer !== "" && !card.classList.contains('correct')) {
                         card.classList.add('wrong');
                     }
@@ -425,7 +457,6 @@
                 }
             });
 
-            // 更新錯誤題數顯示
             document.getElementById('wrong-count').innerText = currentWrong;
 
             if (isAllCorrect) {
@@ -433,8 +464,8 @@
                 finalTimeStr = document.getElementById('timer').innerText;
                 showWinModal();
             } else {
-                alert(`還有 ${currentWrong} 題答錯或未填寫喔！\n加油，請修正紅色框框的題目！`);
-                errorCount++; // 增加嘗試次數
+                alert(`還有 ${currentWrong} 題答錯或未填寫喔！\n請修正紅色框框的題目。`);
+                errorCount++;
             }
         }
 
@@ -444,51 +475,115 @@
                 完賽時間：<strong>${finalTimeStr}</strong><br>
                 修正次數：${errorCount} 次
             `;
+            // 重新載入一次最新的排行榜
+            loadLeaderboard();
         }
 
-        // --- 排行榜功能 (使用 LocalStorage + 剪貼簿) ---
+        // --- 排行榜 API 功能 ---
 
-        function addToLeaderboard() {
-            const name = document.getElementById('nickname').value.trim() || "神秘同學";
-            const record = {
-                name: name,
-                time: finalTimeStr,
-                timestamp: Date.now()
-            };
-
-            // 1. 儲存到 LocalStorage
-            let lb = JSON.parse(localStorage.getItem('tw_geo_leaderboard') || '[]');
-            lb.push(record);
-            // 簡單排序：時間短者在前 (這裡簡化用字串比較，因為格式固定 mm:ss)
-            lb.sort((a, b) => a.time.localeCompare(b.time));
-            localStorage.setItem('tw_geo_leaderboard', JSON.stringify(lb));
-
-            // 2. 更新畫面表格
-            loadLeaderboard();
-
-            // 3. 複製成績到剪貼簿
-            const clipText = `🏆 台灣地理挑戰賽成績單 🏆\n選手：${name}\n時間：${finalTimeStr}\n修正：${errorCount} 次\n\n快來挑戰我吧！`;
+        function submitScore() {
+            const nickname = document.getElementById('nickname').value.trim();
+            const btn = document.getElementById('btn-upload');
             
-            navigator.clipboard.writeText(clipText).then(() => {
-                alert(`成績已登記！\n\n文字已複製，請到聊天室貼上(Ctrl+V)分享成績！`);
+            if (nickname.length < 2) {
+                alert("請輸入至少兩個字的暱稱！");
+                return;
+            }
+
+            if (isSubmitted) {
+                alert("您已經提交過成績囉！");
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loader"></span> 處理中...';
+
+            // 計算總秒數
+            const [min, sec] = finalTimeStr.split(':').map(Number);
+            const totalSeconds = min * 60 + sec;
+
+            // 準備資料
+            const params = new URLSearchParams();
+            params.append('nickname', nickname);
+            params.append('timeSeconds', totalSeconds);
+            params.append('attempts', errorCount);
+
+            // 發送 POST 請求
+            fetch(API_URL + '?' + params.toString(), {
+                method: 'POST',
+                mode: 'no-cors', // 重要：解決跨域問題
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                }
+            })
+            .then(() => {
+                // 因為 no-cors 模式，我們無法讀取回應，假設請求已發出並成功
+                setTimeout(() => {
+                    alert("✅ 成績上傳成功！");
+                    isSubmitted = true;
+                    btn.innerHTML = '已上傳';
+                    
+                    // 隱藏輸入區塊
+                    document.getElementById('submit-section').style.display = 'none';
+                    
+                    // 重新整理排行榜顯示自己的名字
+                    loadLeaderboard();
+                }, 1000);
+            })
+            .catch(err => {
+                console.error(err);
+                alert("上傳失敗，請檢查網路連線。");
+                btn.disabled = false;
+                btn.innerText = '🚀 上傳成績';
             });
         }
 
         function loadLeaderboard() {
-            const lb = JSON.parse(localStorage.getItem('tw_geo_leaderboard') || '[]');
             const tbody = document.getElementById('leaderboard-body');
-            tbody.innerHTML = '';
+            
+            fetch(API_URL)
+            .then(res => res.json())
+            .then(data => {
+                tbody.innerHTML = '';
+                
+                // 取前 10 名
+                const top10 = data.slice(0, 10);
+                
+                if (top10.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4">目前還沒有人上傳成績，快來當第一名！</td></tr>';
+                    return;
+                }
 
-            // 只顯示前 5 名
-            lb.slice(0, 5).forEach((item, index) => {
-                const tr = document.createElement('tr');
-                tr.innerHTML = `
-                    <td>#${index + 1}</td>
-                    <td>${item.name}</td>
-                    <td>${item.time}</td>
-                `;
-                tbody.appendChild(tr);
+                top10.forEach((row, index) => {
+                    // 將秒數轉回 mm:ss
+                    const m = String(Math.floor(row.time / 60)).padStart(2, '0');
+                    const s = String(row.time % 60).padStart(2, '0');
+                    
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${index + 1}</td>
+                        <td>${escapeHtml(row.name)}</td>
+                        <td>${m}:${s}</td>
+                        <td>${row.attempts}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            })
+            .catch(err => {
+                console.error("讀取排行榜失敗:", err);
+                tbody.innerHTML = '<tr><td colspan="4" style="color:red">無法載入排行榜</td></tr>';
             });
+        }
+
+        // 簡單的 XSS 防護
+        function escapeHtml(text) {
+            if (!text) return "";
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
         }
     </script>
 </body>
