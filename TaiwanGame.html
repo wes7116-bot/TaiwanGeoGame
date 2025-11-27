@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>台灣縣市特色九宮格挑戰賽</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --secondary: #34495e;
+            --accent: #e67e22;
+            --success: #27ae60;
+            --error: #c0392b;
+            --bg: #ecf0f1;
+        }
+
+        body {
+            font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        h1 { margin: 0; color: var(--primary); }
+        p { color: #666; }
+
+        /* 控制列 */
+        .status-bar {
+            background: white;
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            position: sticky;
+            top: 10px;
+            z-index: 100;
+            max-width: 800px;
+            margin: 0 auto 20px auto;
+        }
+
+        .timer { color: var(--accent); }
+        .errors { color: var(--error); }
+
+        /* 遊戲區域 */
+        .game-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            transition: transform 0.2s;
+            border: 3px solid transparent;
+        }
+
+        .card:hover { transform: translateY(-3px); }
+        
+        /* 答對樣式 */
+        .card.correct {
+            border-color: var(--success);
+            background-color: #eafaf1;
+            pointer-events: none; /* 鎖定 */
+        }
+        .card.correct::after {
+            content: "✔ 答對";
+            display: block;
+            text-align: center;
+            color: var(--success);
+            font-weight: bold;
+            margin-top: 5px;
+        }
+
+        /* 答錯樣式 */
+        .card.wrong {
+            border-color: var(--error);
+            animation: shake 0.4s;
+        }
+
+        /* 九宮格提示詞 */
+        .clues-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 4px;
+            margin-bottom: 12px;
+        }
+
+        .clue-box {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 8px 2px;
+            font-size: 0.85rem;
+            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 45px;
+            line-height: 1.2;
+            word-break: break-all;
+        }
+
+        /* 下拉選單 */
+        select {
+            width: 100%;
+            padding: 10px;
+            font-size: 1rem;
+            border: 2px solid #bdc3c7;
+            border-radius: 6px;
+            background: white;
+            cursor: pointer;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            margin-bottom: 60px;
+        }
+
+        button.submit-btn {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 15px 50px;
+            font-size: 1.3rem;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(44, 62, 80, 0.3);
+            transition: all 0.3s;
+        }
+
+        button.submit-btn:hover {
+            background-color: var(--secondary);
+            transform: scale(1.05);
+        }
+
+        /* 彈出視窗 (排行榜) */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            justify-content: center;
+            align-items: center;
+            z-index: 999;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 500px;
+            text-align: center;
+        }
+
+        .rank-table {
+            width: 100%;
+            margin: 20px 0;
+            border-collapse: collapse;
+        }
+        .rank-table th, .rank-table td {
+            padding: 8px;
+            border-bottom: 1px solid #eee;
+        }
+        .rank-table th { background-color: #f8f9fa; }
+
+        input[type="text"] {
+            padding: 10px;
+            width: 70%;
+            font-size: 1rem;
+            margin-bottom: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+        }
+
+        .action-btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1rem;
+            margin: 5px;
+        }
+        .btn-copy { background: #2980b9; color: white; }
+        .btn-restart { background: #7f8c8d; color: white; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>🇹🇼 台灣縣市特色九宮格競賽</h1>
+        <p>請根據九個提示詞，選出正確的縣市。比比看誰最快！</p>
+    </div>
+
+    <div class="status-bar">
+        <div>⏱️ 時間: <span id="timer">00:00</span></div>
+        <div>❌ 錯誤題數: <span id="wrong-count" class="errors">0</span></div>
+    </div>
+
+    <div class="game-grid" id="game-container">
+        </div>
+
+    <div class="footer">
+        <button class="submit-btn" onclick="checkAllAnswers()">送出答案</button>
+    </div>
+
+    <div class="modal-overlay" id="result-modal">
+        <div class="modal-content">
+            <h2 style="color: #27ae60;">🎉 恭喜完成挑戰！</h2>
+            <div id="score-display" style="font-size: 1.2rem; margin: 15px 0;"></div>
+            
+            <p>輸入暱稱，加入排行榜：</p>
+            <input type="text" id="nickname" placeholder="例如：地理小神童">
+            <br>
+            <button class="action-btn btn-copy" onclick="addToLeaderboard()">📋 登記並複製成績</button>
+            <button class="action-btn btn-restart" onclick="location.reload()">🔄 再玩一次</button>
+
+            <hr style="margin: 20px 0; border:0; border-top:1px solid #eee;">
+            
+            <h3>🏆 本機排行榜 (前 5 名)</h3>
+            <table class="rank-table">
+                <thead>
+                    <tr>
+                        <th>排名</th>
+                        <th>暱稱</th>
+                        <th>時間</th>
+                    </tr>
+                </thead>
+                <tbody id="leaderboard-body">
+                    </tbody>
+            </table>
+            <p style="font-size:0.8rem; color:#999;">*此排行榜僅顯示使用這台電腦的紀錄</p>
+        </div>
+    </div>
+
+    <script>
+        // 資料來源：依據提供的 PDF 內容提取 
+        const gameData = [
+            {
+                answer: "高雄",
+                clues: ["咖啡產業>50公頃", "泥火山", "國際機場", "潟湖", "打狗川", "養蚵業", "三大芒果產區", "平原", "貨櫃集散地"]
+            },
+            {
+                answer: "彰化",
+                clues: ["風力發電", "燈塔", "大甲媽祖繞境路線", "地層下陷區", "田尾花卉批發市場", "鹽田", "四大酪農區", "濁水溪", "臺灣米倉"]
+            },
+            {
+                answer: "澎湖",
+                clues: ["風力發電", "火山島", "水庫", "台地", "菜宅", "養蚵業", "海水淡化廠", "燒王船", "年雨量<1500毫米"]
+            },
+            {
+                answer: "金門",
+                clues: ["大陸島", "鹽田", "風力發電", "養蚵業", "貢糖", "紅樹林", "跨海大橋", "藍眼淚奇景", "燈塔"]
+            },
+            {
+                answer: "屏東",
+                clues: ["珊瑚礁島", "燈塔", "落山風", "高屏溪", "地層下陷區", "搶孤棚活動", "客家人居住集中區", "箱網養殖", "中央山脈兩端"]
+            },
+            {
+                answer: "南投",
+                clues: ["1000公尺以上高山茶", "內陸不臨海", "水庫", "台地", "糖廠", "觀光纜車", "客家人居住集中區", "濁水溪", "咖啡產業>50公頃"]
+            },
+            {
+                answer: "馬祖",
+                clues: ["大陸島", "燈塔", "水庫", "繼光餅", "早期戰地政務地區", "花崗岩島", "丘陵", "藍眼淚奇景", "海水淡化廠"]
+            },
+            {
+                answer: "台南",
+                clues: ["惡地地形", "直轄市", "台江內海", "燒王船", "地層下陷區", "養蚵業", "三大芒果產區", "三大科學工業園區", "紅樹林"]
+            },
+            {
+                answer: "雲林",
+                clues: ["咖啡產業>50公頃", "濁水溪", "水庫", "潟湖", "臺灣最大蔬菜產地", "養蚵業", "丘陵", "石化工業", "臺灣米倉"]
+            },
+            {
+                answer: "台北",
+                clues: ["12月降水>100毫米", "國家公園", "國際機場", "淡水河", "糖廠", "101大樓", "地層下陷區", "盆地", "紅樹林"]
+            },
+            {
+                answer: "新竹",
+                clues: ["紅樹林", "鹽田", "水庫", "淡水河", "新埔柿餅文化節", "養蚵業", "丘陵", "三大科學工業園區", "風力發電"]
+            },
+            {
+                answer: "新北",
+                clues: ["紅樹林", "直轄市", "水庫", "台地", "地層下陷區", "觀光纜車", "海底溫泉", "人口數最多", "風力發電"]
+            },
+            {
+                answer: "桃園",
+                clues: ["淡水河", "燈塔", "國際機場", "臺灣米倉", "糖廠", "石化工業", "客家人居住集中區", "航空城計畫區", "台地"]
+            },
+            {
+                answer: "台中",
+                clues: ["1000公尺以上高山茶", "國家公園", "水庫", "台地", "櫻花鉤吻鮭", "養蚵業", "日治三大林場", "三大科學工業園區", "貨櫃集散地"]
+            },
+            {
+                answer: "花蓮",
+                clues: ["富里有機米", "國家公園", "國際商港", "斷層海岸", "糖廠", "觀光纜車", "客家人居住集中區", "箱網養殖", "臺灣米倉"]
+            },
+            {
+                answer: "嘉義",
+                clues: ["1000公尺以上高山茶", "國家公園", "大甲媽祖繞境路線", "奮起湖山城", "糖廠", "養蚵業", "丘陵", "濁水溪", "紅樹林"]
+            },
+            {
+                answer: "基隆",
+                clues: ["淡水河", "丘陵", "國際商港", "雨港", "水庫", "岬灣海岸", "跨海大橋", "燒王船", "燈塔"] // 依據PDF原始格位內容提取
+            },
+            {
+                answer: "台東",
+                clues: ["12月降水>100毫米", "泥火山", "水庫", "鹿野熱氣球嘉年華", "惡地地形", "海岸山脈", "客家人居住集中區", "平原", "臺灣米倉"]
+            },
+            {
+                answer: "苗栗",
+                clues: ["惡地地形", "鹽田", "風力發電", "三義木雕產業", "糖廠", "養蚵業", "客家人居住集中區", "石化工業", "紅樹林"]
+            },
+            {
+                answer: "宜蘭",
+                clues: ["12月降水>100毫米", "丘陵", "國際商港", "臺灣米倉", "糖廠", "搶孤棚活動", "地層下陷區", "龜山八景", "中央山脈兩端"] 
+            }
+        ];
+
+        const allCounties = [
+            "基隆", "台北", "新北", "桃園", "新竹", "苗栗", "台中", "南投", 
+            "彰化", "雲林", "嘉義", "台南", "高雄", "屏東", "宜蘭", 
+            "花蓮", "台東", "澎湖", "金門", "馬祖"
+        ];
+
+        let startTime;
+        let timerInterval;
+        let finalTimeStr = "";
+        let errorCount = 0;
+
+        // 初始化
+        window.onload = function() {
+            renderGame();
+            startTimer();
+            loadLeaderboard();
+        };
+
+        function renderGame() {
+            const container = document.getElementById('game-container');
+            // 隨機打亂題目順序
+            const shuffledQuestions = [...gameData].sort(() => Math.random() - 0.5);
+
+            shuffledQuestions.forEach((q, index) => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.dataset.answer = q.answer; // 儲存正確答案
+                
+                // 產生 9 個提示詞 HTML
+                const cluesHtml = q.clues.map(c => `<div class="clue-box">${c}</div>`).join('');
+
+                // 產生選項
+                let optionsHtml = `<option value="">請選擇縣市</option>`;
+                allCounties.forEach(c => {
+                    optionsHtml += `<option value="${c}">${c}</option>`;
+                });
+
+                card.innerHTML = `
+                    <div class="clues-grid">${cluesHtml}</div>
+                    <select id="q-${index}">
+                        ${optionsHtml}
+                    </select>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function startTimer() {
+            startTime = Date.now();
+            timerInterval = setInterval(() => {
+                const diff = Math.floor((Date.now() - startTime) / 1000);
+                const m = String(Math.floor(diff / 60)).padStart(2, '0');
+                const s = String(diff % 60).padStart(2, '0');
+                document.getElementById('timer').innerText = `${m}:${s}`;
+            }, 1000);
+        }
+
+        function checkAllAnswers() {
+            const cards = document.querySelectorAll('.card');
+            let currentWrong = 0;
+            let isAllCorrect = true;
+
+            cards.forEach(card => {
+                const select = card.querySelector('select');
+                const userAnswer = select.value;
+                const correctAnswer = card.dataset.answer;
+
+                // 移除舊樣式
+                card.classList.remove('wrong');
+
+                if (userAnswer === correctAnswer) {
+                    card.classList.add('correct');
+                    select.disabled = true; // 鎖定
+                } else {
+                    isAllCorrect = false;
+                    // 如果有選答案但是錯的，才標示紅框
+                    if (userAnswer !== "" && !card.classList.contains('correct')) {
+                        card.classList.add('wrong');
+                    }
+                    if (!card.classList.contains('correct')) {
+                        currentWrong++;
+                    }
+                }
+            });
+
+            // 更新錯誤題數顯示
+            document.getElementById('wrong-count').innerText = currentWrong;
+
+            if (isAllCorrect) {
+                clearInterval(timerInterval);
+                finalTimeStr = document.getElementById('timer').innerText;
+                showWinModal();
+            } else {
+                alert(`還有 ${currentWrong} 題答錯或未填寫喔！\n加油，請修正紅色框框的題目！`);
+                errorCount++; // 增加嘗試次數
+            }
+        }
+
+        function showWinModal() {
+            document.getElementById('result-modal').style.display = 'flex';
+            document.getElementById('score-display').innerHTML = `
+                完賽時間：<strong>${finalTimeStr}</strong><br>
+                修正次數：${errorCount} 次
+            `;
+        }
+
+        // --- 排行榜功能 (使用 LocalStorage + 剪貼簿) ---
+
+        function addToLeaderboard() {
+            const name = document.getElementById('nickname').value.trim() || "神秘同學";
+            const record = {
+                name: name,
+                time: finalTimeStr,
+                timestamp: Date.now()
+            };
+
+            // 1. 儲存到 LocalStorage
+            let lb = JSON.parse(localStorage.getItem('tw_geo_leaderboard') || '[]');
+            lb.push(record);
+            // 簡單排序：時間短者在前 (這裡簡化用字串比較，因為格式固定 mm:ss)
+            lb.sort((a, b) => a.time.localeCompare(b.time));
+            localStorage.setItem('tw_geo_leaderboard', JSON.stringify(lb));
+
+            // 2. 更新畫面表格
+            loadLeaderboard();
+
+            // 3. 複製成績到剪貼簿
+            const clipText = `🏆 台灣地理挑戰賽成績單 🏆\n選手：${name}\n時間：${finalTimeStr}\n修正：${errorCount} 次\n\n快來挑戰我吧！`;
+            
+            navigator.clipboard.writeText(clipText).then(() => {
+                alert(`成績已登記！\n\n文字已複製，請到聊天室貼上(Ctrl+V)分享成績！`);
+            });
+        }
+
+        function loadLeaderboard() {
+            const lb = JSON.parse(localStorage.getItem('tw_geo_leaderboard') || '[]');
+            const tbody = document.getElementById('leaderboard-body');
+            tbody.innerHTML = '';
+
+            // 只顯示前 5 名
+            lb.slice(0, 5).forEach((item, index) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>#${index + 1}</td>
+                    <td>${item.name}</td>
+                    <td>${item.time}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+    </script>
+</body>
+</html>
